@@ -54,3 +54,4 @@ build/
 
 # Documentation not needed in container
 README.md
+CLAUDE.md

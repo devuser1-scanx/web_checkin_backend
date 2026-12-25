@@ -1,3 +1,5 @@
+from typing import Optional
+
 from fastapi import APIRouter, Depends, Request
 from sqlalchemy.orm import Session
 
@@ -9,7 +11,11 @@ from app.services.attendance_service import (
     check_in,
     check_out,
 )
-from app.schemas.attendance_schema import AttendanceStatusResponse, AttendanceSessionResponse
+from app.schemas.attendance_schema import (
+    AttendanceStatusResponse,
+    AttendanceSessionResponse,
+    ClientTimezoneRequest,
+)
 
 
 router = APIRouter(prefix="/api/web-checkin/staff", tags=["Staff"])
@@ -26,6 +32,7 @@ def status(
 @router.post("/check-in", response_model=AttendanceSessionResponse)
 def staff_check_in(
     request: Request,
+    payload: Optional[ClientTimezoneRequest] = None,
     current_user: UserWebCheckin = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -34,12 +41,14 @@ def staff_check_in(
         user_id=current_user.id,
         ip_address=request.client.host if request.client else None,
         user_agent=request.headers.get("user-agent"),
+        client_timezone=payload.timezone if payload else None,
     )
 
 
 @router.post("/check-out", response_model=AttendanceSessionResponse)
 def staff_check_out(
     request: Request,
+    payload: Optional[ClientTimezoneRequest] = None,
     current_user: UserWebCheckin = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -48,4 +57,5 @@ def staff_check_out(
         user_id=current_user.id,
         ip_address=request.client.host if request.client else None,
         user_agent=request.headers.get("user-agent"),
+        client_timezone=payload.timezone if payload else None,
     )

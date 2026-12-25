@@ -1,10 +1,34 @@
 from datetime import datetime, timezone
+from typing import Optional
+from zoneinfo import ZoneInfo
+
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.models.attendance_session import AttendanceSessionWebCheckin
 from app.models.attendance_event import AttendanceEventWebCheckin
+
+
+def resolve_timezone(client_timezone: Optional[str]) -> str:
+    """
+    Return a valid IANA timezone name for display purposes.
+
+    The timezone only controls how a time is shown. The check-in/out instant
+    itself is always taken from the server clock in UTC, so a wrong or
+    spoofed value cannot change the recorded time.
+    """
+    if client_timezone:
+        name = client_timezone.strip()
+
+        if name and len(name) <= 100:
+            try:
+                ZoneInfo(name)
+                return name
+            except Exception:
+                pass
+
+    return settings.DEFAULT_TIMEZONE
 
 
 def get_active_attendance_session(db: Session, user_id: int):
@@ -39,6 +63,7 @@ def check_in(
     user_id: int,
     ip_address: str = None,
     user_agent: str = None,
+    client_timezone: Optional[str] = None,
 ):
     active_session = get_active_attendance_session(db, user_id)
 
@@ -49,11 +74,12 @@ def check_in(
         )
 
     now_utc = datetime.now(timezone.utc)
+    display_tz = resolve_timezone(client_timezone)
 
     session = AttendanceSessionWebCheckin(
         user_id=user_id,
         check_in_at_utc=now_utc,
-        display_timezone=settings.DEFAULT_TIMEZONE,
+        display_timezone=display_tz,
         status="open",
         check_in_source="web",
         check_in_ip=ip_address,
@@ -69,7 +95,7 @@ def check_in(
         attendance_session_id=session.id,
         event_type="check_in",
         event_time_utc=now_utc,
-        display_timezone=settings.DEFAULT_TIMEZONE,
+        display_timezone=display_tz,
         source="web",
         ip_address=ip_address,
         user_agent=user_agent,
@@ -86,6 +112,7 @@ def check_out(
     user_id: int,
     ip_address: str = None,
     user_agent: str = None,
+    client_timezone: Optional[str] = None,
 ):
     active_session = get_active_attendance_session(db, user_id)
 
@@ -116,7 +143,9 @@ def check_out(
         attendance_session_id=active_session.id,
         event_type="check_out",
         event_time_utc=now_utc,
-        display_timezone=settings.DEFAULT_TIMEZONE,
+        # The session keeps the check-in timezone; the event records where
+        # the staff member actually was when checking out.
+        display_timezone=resolve_timezone(client_timezone),
         source="web",
         ip_address=ip_address,
         user_agent=user_agent,
