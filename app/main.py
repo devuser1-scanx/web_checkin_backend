@@ -21,7 +21,7 @@ load_dotenv(dotenv_path=ENV_PATH)
 def get_cors_origins_from_env():
     raw_origins = os.getenv(
         "CORS_ALLOWED_ORIGINS",
-        "http://localhost:5173,http://localhost:3000,http://localhost:8000",
+        "http://localhost:5173,http://localhost:3000,http://localhost:8000,https://scanx-web-checkin-frontend-794794356928.us-central1.run.app",
     )
 
     origins = [origin.strip() for origin in raw_origins.split(",") if origin.strip()]
