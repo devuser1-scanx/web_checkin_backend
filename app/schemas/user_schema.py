@@ -36,5 +36,9 @@ class ChangeStatusRequest(BaseModel):
     status: str
 
 
+class ChangeNameRequest(BaseModel):
+    full_name: str
+
+
 class ResetPasswordRequest(BaseModel):
     new_password: str

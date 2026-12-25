@@ -10,6 +10,7 @@ from app.schemas.user_schema import (
     UserResponse,
     ChangeRoleRequest,
     ChangeStatusRequest,
+    ChangeNameRequest,
     ResetPasswordRequest,
 )
 from app.utils.dependencies import require_admin
@@ -129,6 +130,59 @@ def list_users(
         })
 
     return result
+
+
+@router.patch("/{user_id}/name")
+def change_user_name(
+    user_id: int,
+    payload: ChangeNameRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+    admin_user: UserWebCheckin = Depends(require_admin),
+):
+    new_name = " ".join(payload.full_name.split())
+
+    if not new_name:
+        raise HTTPException(status_code=400, detail="Full name cannot be empty")
+
+    if len(new_name) > 150:
+        raise HTTPException(
+            status_code=400,
+            detail="Full name cannot be longer than 150 characters",
+        )
+
+    user = db.query(UserWebCheckin).filter(
+        UserWebCheckin.id == user_id,
+        UserWebCheckin.is_deleted == False,
+    ).first()
+
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    old_name = user.full_name
+    user.full_name = new_name
+
+    db.commit()
+    db.refresh(user)
+
+    create_audit_log(
+        db=db,
+        action="name_changed",
+        actor_user_id=admin_user.id,
+        target_user_id=user.id,
+        entity_type="users_web_checkin",
+        entity_id=user.id,
+        old_value={"full_name": old_name},
+        new_value={"full_name": user.full_name},
+        ip_address=request.client.host if request.client else None,
+        user_agent=request.headers.get("user-agent"),
+    )
+
+    return {
+        "message": "Name updated successfully",
+        "user_id": user.id,
+        "full_name": user.full_name,
+    }
 
 
 @router.patch("/{user_id}/role")
